@@ -4,7 +4,9 @@ This document captures key architectural decisions, API discoveries, and design 
 
 ## Project Preferences
 
-- **Versioning:** Major version numbers only (1, 2, 3...). No semver.
+- **Fork:** This is the maintained fork (alws34/hass-claude-usage) of trickv/hass-claude-usage. Same domain; never change entity unique_ids (`<entry_id>_<key>`).
+- **Versioning:** `MAJOR.MINOR.PATCH` from 12.0.0 on (upstream used bare majors up to 11). Tag `vX.Y.Z`, manifest `version` without the `v`.
+- **No AI attribution** in commits, PRs, release notes or docs.
 - **Git commits:** Atomic commits. Each commit should be one logical change.
 - **Code style:** Keep it short, simple, easy to read. Prefer DRY but don't over-abstract. Three similar lines is better than a premature abstraction.
 - **No manufacturer attribution:** The device info should not claim Anthropic wrote this integration. They provide the API; the maintainer maintains the code.
@@ -55,6 +57,26 @@ Refactored from a standalone daemon concept originally explored in the `cc-playg
 - Extra usage is optional
 - Cleaner than showing "0" or "unknown" for non-existent metrics
 - HA standard pattern for optional attributes
+
+## Organization API usage (Admin API key)
+
+A second entry type (`data.entry_type == "admin_api"`), set up from the config flow menu.
+Code: `admin_api.py` (HTTP client and parser, no Home Assistant imports, unit tested with
+a fake session), `admin_coordinator.py`, the `Admin*Sensor` classes in `sensor.py`.
+
+- Endpoints: `GET /v1/organizations/me` (validation, org name), `/v1/organizations/api_keys`
+  and `/v1/organizations/workspaces` (pages by `has_more`/`last_id`/`after_id`),
+  `/v1/organizations/analytics/cost` and `/usage` with `group_by[]=api_key_id`
+  (pages by `has_more`/`next_page` -> `page`; 410 = cursor expired, restart).
+- Headers: `x-api-key`, `anthropic-version: 2026-10-21`, and on analytics only
+  `anthropic-beta: analytics-usage-cost-2026-08-24`; User-Agent `hass-claude-usage/<version>`.
+- `cost.amount` is a cents string with six decimals -> divide by 100 for USD.
+- No `time_bucket_width`: both ends round down to the hour, so the first hour of a UTC
+  month/day would be an empty range; those calls are skipped.
+- `api_key_id: null` = usage without a key (Console, Claude Code sign-in without a key) ->
+  pseudo-key `no_api_key`.
+- 401/403 -> reauth. 429 -> keep last data, stretch the interval (Retry-After, doubling, 6 h cap).
+- Never expose `partial_key_hint` or any token; diagnostics redact the key.
 
 ## API Discoveries
 
@@ -221,9 +243,15 @@ challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
 ### Error Handling
 
 **Token Refresh Failures:**
-- Log detailed error with HTTP status and body
-- Raise `UpdateFailed` to mark sensors unavailable
-- User must reconfigure integration (no auto-retry)
+- Rate limits, server errors, transport failures and malformed responses raise
+  `UpdateFailed`; they do not invalidate the stored credentials.
+- HTTP 401/403, a rejected `invalid_grant`, or a missing refresh token still
+  trigger reauthentication.
+- Running coordinators defer repeated attempts using `Retry-After` seconds or
+  an HTTP date, bounded to 30–900 seconds (60 seconds by default). Initial entry
+  setup still follows Home Assistant's own setup retry schedule.
+- Report only status codes or exception types, never token payloads, raw
+  response bodies or exception details that could contain credentials.
 
 **API Fetch Failures:**
 - Temporary network errors: raise `UpdateFailed`, retry on next interval
