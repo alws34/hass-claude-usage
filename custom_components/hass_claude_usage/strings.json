@@ -2,26 +2,58 @@
   "config": {
     "step": {
       "user": {
+        "title": "Claude Usage",
+        "description": "What do you want to monitor?",
+        "menu_options": {
+          "oauth": "Claude account usage (sign in with Claude)",
+          "admin_api": "Organization API usage (Admin API key)"
+        }
+      },
+      "oauth": {
         "title": "Authenticate with Claude",
-        "description": "To authenticate, [open this link]({url}) to log in with Anthropic.\n\nAfter authorizing, paste the authorization code below.\n\nNote: The code may include a '#' character - paste the entire string.",
+        "description": "To authenticate, [open this link]({url}) to log in with Anthropic.\n\nAfter authorizing, paste the authorization code below. Paste the whole string: it may include a '#' character. You can also paste the full callback URL.\n\nUse the link from this dialog: a code from another sign-in attempt won't work.",
         "data": {
           "auth_code": "Authorization Code"
         }
       },
       "reauth_confirm": {
         "title": "Re-authenticate with Claude",
-        "description": "Re-authenticate this entry (your token expired or was revoked, or you want to switch to a different Claude account). [Open this link]({url}) to log in with Anthropic — make sure you are logged in as the account you want this entry to track. After authorizing, paste the new authorization code below.",
+        "description": "Re-authenticate this entry (your token expired or was revoked, or you want to switch to a different Claude account). [Open this link]({url}) to log in with Anthropic. Make sure you are logged in as the account you want this entry to track. After authorizing, paste the new authorization code below.",
         "data": {
           "auth_code": "Authorization Code"
+        }
+      },
+      "admin_api": {
+        "title": "Organization API usage (Admin API key)",
+        "description": "Tracks cost and tokens per API key for a Claude Console organization, using the Usage and Cost Analytics API.\n\nCreate a dedicated Admin API key for Home Assistant at {admin_keys_url} (org admins only) and set an expiration. An Admin key has full admin power over the organization: never paste it anywhere else. Home Assistant stores it in its configuration, so protect your backups.\n\nData lags 4 to 24 hours; month and day totals use UTC.",
+        "data": {
+          "admin_api_key": "Admin API key"
+        },
+        "data_description": {
+          "admin_api_key": "Starts with sk-ant-admin01-. An organization-scoped personal or service-account key with admin rights also works."
+        }
+      },
+      "admin_reauth": {
+        "title": "Replace the Admin API key",
+        "description": "Paste a new Admin API key for the organization {organization}. Create it at {admin_keys_url}, then delete the old key there.",
+        "data": {
+          "admin_api_key": "Admin API key"
         }
       }
     },
     "error": {
       "missing_code": "Please enter the authorization code",
-      "exchange_failed": "Failed to exchange code for tokens. Please try again."
+      "exchange_failed": "Failed to exchange code for tokens. Please try again.",
+      "invalid_code": "The code was rejected: it expired, was already used, or came from a different sign-in link. Open the link in this dialog again and paste the new code.",
+      "state_mismatch": "This code came from a different sign-in link. Use the link shown in this dialog.",
+      "invalid_auth": "The key was rejected. Check that it was copied whole and hasn't expired or been deleted.",
+      "no_permission": "The key works but has no admin access to an organization. Use an Admin API key from a Claude Console organization (an individual account must set up an organization first; claude.ai Team plans can't use the Admin API).",
+      "rate_limited": "The Admin API is rate limiting this organization. Try again in a minute.",
+      "cannot_connect": "Couldn't reach the Admin API. Try again.",
+      "wrong_organization": "This key belongs to a different organization than this entry."
     },
     "abort": {
-      "already_configured": "This Claude account is already configured",
+      "already_configured": "This Claude account or organization is already configured",
       "reauth_successful": "Re-authentication was successful",
       "reconfigure_successful": "Re-authentication was successful"
     }
@@ -30,9 +62,9 @@
     "step": {
       "init": {
         "title": "Claude Usage Options",
-        "description": "Configure polling interval. Note: the usage API has rate limits, so avoid setting this too low.",
+        "description": "How often to poll. Account usage changes by the minute; organization API usage data only refreshes every few hours, so short intervals mostly re-read the same numbers.",
         "data": {
-          "update_interval": "Update interval (seconds)"
+          "update_interval": "Update interval"
         }
       }
     }
